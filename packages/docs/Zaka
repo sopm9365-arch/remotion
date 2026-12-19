@@ -1,4 +1,106 @@
----
+import React, { useEffect, useMemo, useRef } from 'react';
+import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
+
+export const Stickman3D: React.FC<{ position: [number, number, number] }> = ({
+  position,
+}) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const meshRef = useRef<THREE.Mesh>(null);
+
+  // Buat elemen canvas 2D sekali saja
+  const canvas = useMemo(() => {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 512;
+    return c;
+  }, []);
+
+  // Buat tekstur Three.js dari canvas
+  const texture = useMemo(() => {
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.needsUpdate = true;
+    return tex;
+  }, [canvas]);
+
+  // Gambar ulang stickman setiap frame berubah
+  useEffect(() => {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    // Kecepatan animasi jalan
+    const time = frame / fps;
+    const cycle = time * 8;
+    const swing = Math.sin(cycle) * 35;
+    const bob = Math.abs(Math.cos(cycle)) * 12;
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 10;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    const cx = w / 2;
+    const headY = 120 - bob;
+    const neckY = 155 - bob;
+    const hipY = 300 - bob;
+
+    // 1. Kepala
+    ctx.beginPath();
+    ctx.arc(cx, headY, 32, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 2. Badan
+    ctx.beginPath();
+    ctx.moveTo(cx, neckY);
+    ctx.lineTo(cx, hipY);
+    ctx.stroke();
+
+    // 3. Tangan Kiri & Kanan
+    ctx.beginPath();
+    ctx.moveTo(cx, neckY + 20);
+    ctx.lineTo(cx - swing, neckY + 110);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(cx, neckY + 20);
+    ctx.lineTo(cx + swing, neckY + 110);
+    ctx.stroke();
+
+    // 4. Kaki Kiri & Kanan
+    ctx.beginPath();
+    ctx.moveTo(cx, hipY);
+    ctx.lineTo(cx + swing, hipY + 150);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(cx, hipY);
+    ctx.lineTo(cx - swing, hipY + 150);
+    ctx.stroke();
+
+    // Update tekstur di GPU
+    texture.needsUpdate = true;
+  }, [frame, fps, canvas, texture]);
+
+  // Selalu hadapkan bidang 2D ke kamera (Billboard)
+  useFrame(({ camera }) => {
+    if (meshRef.current) {
+      meshRef.current.lookAt(camera.position);
+    }
+  });
+
+  return (
+    <mesh ref={meshRef} position={position}>
+      <planeGeometry args={[1.5, 3]} />
+      <meshBasicMaterial map={texture} transparent side={THREE.DoubleSide} />
+    </mesh>
+  );
+};---
 image: https://remotion.media/docs/generated/articles-docs-use-video-config.png
 title: useVideoConfig()
 id: use-video-config
